@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Колесо фортуны — рандомайзер имён</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --muted:#9aa6c1;
+      --text:#e8eeff;
+      --shadow: 0 16px 50px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 20% 10%, rgba(110,168,255,.25), transparent 55%),
+                  radial-gradient(900px 700px at 80% 20%, rgba(64,214,166,.18), transparent 55%),
+                  radial-gradient(900px 700px at 50% 90%, rgba(255,110,138,.14), transparent 60%),
+                  var(--bg);
+      color:var(--text);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+    }
+    .app{
+      width:min(1100px, 100%);
+      display:grid;
+      grid-template-columns: 420px 1fr;
+      gap:18px;
+    }
+    @media (max-width: 980px){
+      .app{grid-template-columns:1fr;}
+      body{padding:16px;}
+    }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid rgba(255,255,255,.10);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .card .hd{
+      padding:16px 16px 10px;
+      border-bottom:1px solid rgba(255,255,255,.08);
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .title{font-size:18px; margin:0; letter-spacing:.2px;}
+    .subtitle{margin:6px 0 0; font-size:13px; color:var(--muted); line-height:1.35;}
+    .body{padding:16px;}
+    label{display:block; font-size:12px; color:var(--muted); margin:0 0 6px;}
+    textarea, select{
+      width:100%;
+      background: rgba(0,0,0,.22);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius: 12px;
+      color:var(--text);
+      padding:10px 12px;
+      outline:none;
+    }
+    textarea{min-height:140px; resize:vertical; line-height:1.35;}
+    .row{display:grid; grid-template-columns: 1fr 1fr; gap:10px;}
+    @media (max-width: 500px){.row{grid-template-columns:1fr;}}
+    .btnbar{display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;}
+    button{
+      appearance:none;
+      border:0;
+      background: rgba(110,168,255,.18);
+      color:var(--text);
+      padding:10px 14px;
+      border-radius: 14px;
+      cursor:pointer;
+      font-weight:600;
+      letter-spacing:.2px;
+      border:1px solid rgba(110,168,255,.35);
+      transition: transform .08s ease, filter .2s ease, background .2s ease;
+      user-select:none;
+    }
+    button:hover{filter:brightness(1.06)}
+    button:active{transform: translateY(1px)}
+    button.primary{background: rgba(64,214,166,.18); border-color: rgba(64,214,166,.38)}
+    button.danger{background: rgba(255,110,138,.16); border-color: rgba(255,110,138,.35)}
+    button.ghost{background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14)}
+    button:disabled{opacity:.55; cursor:not-allowed}
+    .hint{margin-top:10px; font-size:12px; color:var(--muted); line-height:1.35;}
+
+    /* Wheel */
+    .wheelWrap{
+      position:relative;
+      aspect-ratio: 1 / 1;
+      width:min(520px, 100%);
+      max-width:100%;
+      margin: 18px auto 10px;
+      display:grid;
+      place-items:center;
+    }
+    canvas{
+      display:block;
+      width:100%;
+      height:100%;
+      border-radius:50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.10), rgba(0,0,0,.10));
+      border:1px solid rgba(255,255,255,.14);
+      box-shadow: var(--shadow);
+    }
+    .pointer{
+      position:absolute;
+      top:-6px;
+      left:50%;
+      transform: translateX(-50%);
+      width:0;height:0;
+      border-left:14px solid transparent;
+      border-right:14px solid transparent;
+      border-bottom:26px solid rgba(255,255,255,.92);
+      filter: drop-shadow(0 8px 14px rgba(0,0,0,.5));
+    }
+    .centerBadge{
+      position:absolute;
+      width:120px;
+      height:120px;
+      border-radius:50%;
+      background: rgba(0,0,0,.35);
+      border:1px solid rgba(255,255,255,.16);
+      box-shadow: inset 0 0 0 8px rgba(255,255,255,.05);
+      display:grid;
+      place-items:center;
+      text-align:center;
+      padding:14px;
+      font-weight:800;
+      letter-spacing:.4px;
+    }
+    .centerBadge small{display:block; font-weight:600; color:var(--muted); letter-spacing:.2px; margin-top:6px;}
+    .result{
+      padding:14px 16px;
+      display:flex;
+      gap:10px;
+      align-items:center;
+      justify-content:space-between;
+      border-top:1px solid rgba(255,255,255,.08);
+      background: rgba(0,0,0,.14);
+    }
+    .result .name{font-size:16px; font-weight:800; letter-spacing:.2px;}
+    .pill{
+      font-size:12px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color:var(--muted);
+      white-space:nowrap;
+    }
+    .toast{
+      position:fixed;
+      bottom:18px;
+      left:50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,.55);
+      border:1px solid rgba(255,255,255,.14);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      opacity:0;
+      pointer-events:none;
+      transition: opacity .2s ease, transform .2s ease;
+      max-width:min(720px, 92vw);
+    }
+    .toast.show{opacity:1; transform: translateX(-50%) translateY(-2px)}
+    .kbd{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono","Courier New", monospace;
+      font-size:11px;
+      padding:2px 6px;
+      border:1px solid rgba(255,255,255,.16);
+      border-radius:8px;
+      background: rgba(255,255,255,.06);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <section class="card">
+      <div class="hd">
+        <div>
+          <h1 class="title">Колесо фортуны — рандомайзер имён</h1>
+          <p class="subtitle">Вставь список, выбери своё имя, нажми <b>Старт</b> — колесо выберет случайного человека. (Имена сохраняются автоматически.)</p>
+        </div>
+        <div class="pill" id="countPill">0 имён</div>
+      </div>
+      <div class="body">
+        <label for="names">Список имён (по одному в строке или через запятую)</label>
+        <textarea id="names" placeholder="Например:
+Аня
+Богдан
+Вика
+Дима
+..."></textarea>
+
+        <div class="row" style="margin-top:12px">
+          <div>
+            <label for="myName">Твоё имя (чтобы подсветить на колесе)</label>
+            <select id="myName"></select>
+          </div>
+          <div>
+            <label for="mode">Режим выбора</label>
+            <select id="mode">
+              <option value="normal" selected>Обычный (все равны)</option>
+              <option value="excludeMe">Не выбирать меня</option>
+              <option value="noRepeat">Без повторов (убирать выбранного)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="btnbar">
+          <button class="primary" id="startBtn">🎡 Старт</button>
+          <button class="ghost" id="shuffleBtn">🔀 Перемешать список</button>
+          <button class="ghost" id="resetBtn">↩️ Сбросить без повторов</button>
+          <button class="danger" id="clearBtn">🗑️ Очистить</button>
+        </div>
+
+        <div class="hint">
+          Подсказки: можно крутить клавишей <span class="kbd">Space</span>.
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="hd">
+        <div>
+          <h2 class="title" style="margin:0">Колесо</h2>
+          <p class="subtitle">Стрелка сверху показывает победителя.</p>
+        </div>
+        <div class="pill" id="statePill">готово</div>
+      </div>
+
+      <div class="body" style="padding-top:10px">
+        <div class="wheelWrap">
+          <div class="pointer" aria-hidden="true"></div>
+          <canvas id="wheel" width="900" height="900"></canvas>
+          <div class="centerBadge" id="centerBadge">СТАРТ<small>жми кнопку</small></div>
+        </div>
+      </div>
+
+      <div class="result">
+        <div>
+          <div class="pill">Результат</div>
+          <div class="name" id="winner">—</div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
+          <button class="ghost" id="copyBtn" disabled>📋 Скопировать</button>
+          <button class="ghost" id="resetAllBtn" title="Сбросить всё сохранённое">🧹 Сбросить сохранение</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  // Storage keys
+  const LS_KEYS = {
+    names: 'wheel_names_v1',
+    myName: 'wheel_myName_v1',
+    mode: 'wheel_mode_v1',
+    available: 'wheel_available_v1',
+    lastWinner: 'wheel_lastWinner_v1',
+    namesHash: 'wheel_namesHash_v1'
+  };
+
+  const canvas = $('wheel');
+  const ctx = canvas.getContext('2d');
+
+  const namesTA = $('names');
+  const myNameSel = $('myName');
+  const modeSel = $('mode');
+  const startBtn = $('startBtn');
+  const shuffleBtn = $('shuffleBtn');
+  const resetBtn = $('resetBtn');
+  const clearBtn = $('clearBtn');
+  const copyBtn = $('copyBtn');
+  const resetAllBtn = $('resetAllBtn');
+  const winnerEl = $('winner');
+  const centerBadge = $('centerBadge');
+  const toast = $('toast');
+  const countPill = $('countPill');
+  const statePill = $('statePill');
+
+  let names = [];
+  let available = new Set();
+
+  let spinning = false;
+  let angle = 0;           // текущий угол
+  let angVel = 0;          // угловая скорость
+  let targetStop = null;   // целевой угол остановки
+  let raf = null;
+
+  const DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+
+  // --- helpers
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toast.classList.remove('show'), 1600);
+  }
+
+  function safeJsonParse(s, fallback){
+    try { return JSON.parse(s); } catch { return fallback; }
+  }
+
+  function hashString(str){
+    // small stable hash for change detection
+    let h = 2166136261;
+    for(let i=0;i<str.length;i++){
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16);
+  }
+
+  function parseNames(text){
+    const raw = text
+      .split(/\n|,|;|\t/g)
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    // remove duplicates (case-insensitive), keep order
+    const seen = new Set();
+    const uniq = [];
+    for(const n of raw){
+      const key = n.toLowerCase();
+      if(!seen.has(key)) { seen.add(key); uniq.push(n); }
+    }
+    return uniq;
+  }
+
+  function plural(n, forms){
+    const n10 = n % 10;
+    const n100 = n % 100;
+    if(n10 === 1 && n100 !== 11) return forms[0];
+    if(n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return forms[1];
+    return forms[2];
+  }
+
+  function saveState(){
+    // save names text
+    localStorage.setItem(LS_KEYS.names, namesTA.value);
+    localStorage.setItem(LS_KEYS.myName, myNameSel.value || '');
+    localStorage.setItem(LS_KEYS.mode, modeSel.value || 'normal');
+    localStorage.setItem(LS_KEYS.lastWinner, winnerEl.textContent || '—');
+
+    // save available ONLY for noRepeat mode
+    if(modeSel.value === 'noRepeat'){
+      localStorage.setItem(LS_KEYS.available, JSON.stringify([...available]));
+    } else {
+      localStorage.removeItem(LS_KEYS.available);
+    }
+
+    // save hash of names list (to invalidate old available when list changed)
+    localStorage.setItem(LS_KEYS.namesHash, hashString(names.join('\n')));
+  }
+
+  function loadState(){
+    const savedNames = localStorage.getItem(LS_KEYS.names);
+    if(savedNames && savedNames.trim()){
+      namesTA.value = savedNames;
+    } else {
+      // default demo list
+      namesTA.value = "Аня\nБогдан\nВика\nДима\nЕгор\nЖеня\nЗлата\nИра";
+    }
+
+    const savedMode = localStorage.getItem(LS_KEYS.mode);
+    if(savedMode) modeSel.value = savedMode;
+
+    const savedMy = localStorage.getItem(LS_KEYS.myName);
+    // set after we populate select
+    const savedWinner = localStorage.getItem(LS_KEYS.lastWinner);
+    if(savedWinner) {
+      winnerEl.textContent = savedWinner;
+      copyBtn.disabled = (savedWinner.trim() === '' || savedWinner.trim() === '—');
+    }
+
+    syncFromTextarea({restoreAvailable:true, preferredMyName: savedMy || ''});
+  }
+
+  // --- canvas sizing
+  function resizeCanvas(){
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.floor(rect.width * DPR);
+    canvas.height = Math.floor(rect.height * DPR);
+    drawWheel();
+  }
+
+  function hashColor(str){
+    // stable bright color from name
+    let h = 2166136261;
+    for(let i=0;i<str.length;i++){
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    const hue = (h >>> 0) % 360;
+    return `hsl(${hue} 70% 50%)`;
+  }
+
+  function normalizeAngle(a){
+    const t = Math.PI*2;
+    a = a % t;
+    if(a < 0) a += t;
+    return a;
+  }
+
+  function drawWheel(){
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w/2;
+    const cy = h/2;
+    const r = Math.min(w,h)*0.46;
+
+    ctx.clearRect(0,0,w,h);
+
+    if(!names.length){
+      ctx.save();
+      ctx.translate(cx,cy);
+      ctx.beginPath();
+      ctx.arc(0,0,r,0,Math.PI*2);
+      ctx.fillStyle = 'rgba(255,255,255,.06)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.14)';
+      ctx.lineWidth = 3*DPR;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      ctx.font = `${22*DPR}px system-ui`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Добавь имена слева', 0, 0);
+      ctx.restore();
+      return;
+    }
+
+    const slice = (Math.PI*2)/names.length;
+    const my = myNameSel.value;
+
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(angle);
+
+    for(let i=0;i<names.length;i++){
+      const name = names[i];
+      const a0 = i*slice;
+      const a1 = a0 + slice;
+
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.arc(0,0,r,a0,a1);
+      ctx.closePath();
+
+      ctx.fillStyle = hashColor(name);
+      ctx.globalAlpha = 0.92;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      ctx.strokeStyle = 'rgba(255,255,255,.20)';
+      ctx.lineWidth = 2*DPR;
+      ctx.stroke();
+
+      if(modeSel.value === 'noRepeat' && !available.has(name)){
+        ctx.fillStyle = 'rgba(0,0,0,.55)';
+        ctx.fill();
+      }
+
+      if(my && name === my){
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,.22)';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const mid = a0 + slice/2;
+      ctx.save();
+      ctx.rotate(mid);
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(0,0,0,.78)';
+      ctx.font = `700 ${22*DPR}px system-ui`;
+      ctx.fillText(name, r - 16*DPR, 0);
+      ctx.fillStyle = 'rgba(255,255,255,.92)';
+      ctx.font = `700 ${20*DPR}px system-ui`;
+      ctx.fillText(name, r - 18*DPR, 0);
+      ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.arc(0,0,r,0,Math.PI*2);
+    ctx.strokeStyle = 'rgba(255,255,255,.22)';
+    ctx.lineWidth = 8*DPR;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0,0,r*0.14,0,Math.PI*2);
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.16)';
+    ctx.lineWidth = 3*DPR;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function setNames(newNames, {restoreAvailable=false} = {}){
+    const oldHash = localStorage.getItem(LS_KEYS.namesHash) || '';
+    names = newNames;
+
+    // setup available
+    if(modeSel.value === 'noRepeat'){
+      const newHash = hashString(names.join('\n'));
+      if(restoreAvailable && oldHash && oldHash === newHash){
+        const savedAvail = safeJsonParse(localStorage.getItem(LS_KEYS.available) || '[]', []);
+        const filtered = savedAvail.filter(n => names.includes(n));
+        available = new Set(filtered.length ? filtered : names.slice());
+      } else {
+        available = new Set(names.slice());
+      }
+    } else {
+      available = new Set(names.slice());
+    }
+
+    // populate myName select
+    const prev = myNameSel.value;
+    myNameSel.innerHTML = '';
+    const opt0 = document.createElement('option');
+    opt0.value = '';
+    opt0.textContent = '— не выбрано —';
+    myNameSel.appendChild(opt0);
+    for(const n of names){
+      const o = document.createElement('option');
+      o.value = n;
+      o.textContent = n;
+      myNameSel.appendChild(o);
+    }
+    if(names.includes(prev)) myNameSel.value = prev;
+
+    countPill.textContent = `${names.length} ${plural(names.length, ['имя','имени','имён'])}`;
+    drawWheel();
+  }
+
+  function syncFromTextarea({restoreAvailable=false, preferredMyName=''} = {}){
+    const parsed = parseNames(namesTA.value);
+    setNames(parsed, {restoreAvailable});
+
+    // restore saved myName if exists
+    if(preferredMyName && parsed.includes(preferredMyName)){
+      myNameSel.value = preferredMyName;
+    }
+
+    if(parsed.length){
+      centerBadge.innerHTML = 'СТАРТ<small>готово</small>';
+      statePill.textContent = 'готово';
+    } else {
+      centerBadge.innerHTML = 'СТАРТ<small>жми кнопку</small>';
+      statePill.textContent = 'готово';
+    }
+
+    // if mode is not noRepeat, ensure available is full
+    if(modeSel.value !== 'noRepeat'){
+      available = new Set(names.slice());
+    }
+
+    saveState();
+  }
+
+  function pickWinner(){
+    if(!names.length) return null;
+
+    const mode = modeSel.value;
+    const me = myNameSel.value;
+
+    let pool = names.slice();
+
+    if(mode === 'excludeMe' && me){
+      pool = pool.filter(n => n !== me);
+    }
+    if(mode === 'noRepeat'){
+      pool = pool.filter(n => available.has(n));
+    }
+
+    if(pool.length === 0) return null;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function winnerIndex(name){
+    return names.indexOf(name);
+  }
+
+  function computeStopAngleForIndex(idx){
+    const slice = (Math.PI*2)/names.length;
+    const sectorMid = idx*slice + slice/2;
+
+    let a = (-Math.PI/2) - sectorMid;
+    a = normalizeAngle(a);
+    return a;
+  }
+
+  function getWinnerFromAngle(){
+    if(!names.length) return null;
+    const slice = (Math.PI*2)/names.length;
+
+    let a = (-Math.PI/2 - angle);
+    a = normalizeAngle(a);
+
+    const idx = Math.floor(a / slice);
+    const name = names[idx];
+
+    if(modeSel.value === 'noRepeat' && !available.has(name)) return name;
+    return name;
+  }
+
+  function startSpin(){
+    if(spinning) return;
+    if(!names.length){
+      showToast('Сначала добавь имена ✍️');
+      return;
+    }
+
+    const win = pickWinner();
+    if(!win){
+      showToast('Некого выбирать (проверь режим)');
+      return;
+    }
+
+    const idx = winnerIndex(win);
+    if(idx < 0){
+      showToast('Ошибка списка');
+      return;
+    }
+
+    const stopBase = computeStopAngleForIndex(idx);
+    const spins = 6 + Math.floor(Math.random()*4); // 6–9
+    const jitter = (Math.random() - 0.5) * (Math.PI/36);
+
+    targetStop = stopBase + jitter + spins * Math.PI * 2;
+
+    angVel = 0.45 + Math.random()*0.25;
+    spinning = true;
+    statePill.textContent = 'крутится…';
+    centerBadge.innerHTML = 'КРУТИМ…<small>удачи</small>';
+    winnerEl.textContent = '—';
+    copyBtn.disabled = true;
+
+    animate();
+  }
+
+  function animate(){
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(tick);
+  }
+
+  function tick(){
+    const remaining = targetStop - angle;
+    if(remaining <= 0.0008){
+      finishSpin();
+      return;
+    }
+
+    const desired = Math.max(0.006, Math.min(0.7, remaining * 0.018));
+    angVel += (desired - angVel) * 0.08;
+
+    angle += angVel;
+    drawWheel();
+
+    raf = requestAnimationFrame(tick);
+  }
+
+  function finishSpin(){
+    spinning = false;
+    angle = normalizeAngle(angle);
+    drawWheel();
+
+    const win = getWinnerFromAngle();
+    if(win){
+      winnerEl.textContent = win;
+      copyBtn.disabled = false;
+      centerBadge.innerHTML = 'ГОТОВО<small>победитель</small>';
+      statePill.textContent = 'остановлено';
+
+      if(modeSel.value === 'noRepeat'){
+        available.delete(win);
+      }
+
+      showToast(`Выпало: ${win}`);
+      drawWheel();
+      saveState();
+    } else {
+      centerBadge.innerHTML = 'УПС<small>не получилось</small>';
+      statePill.textContent = 'ошибка';
+      showToast('Не удалось определить победителя');
+    }
+  }
+
+  function shuffle(){
+    if(spinning) return;
+    const arr = names.slice();
+    for(let i=arr.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    namesTA.value = arr.join('\n');
+    syncFromTextarea({restoreAvailable:false});
+    showToast('Список перемешан');
+  }
+
+  function resetNoRepeat(){
+    available = new Set(names.slice());
+    drawWheel();
+    saveState();
+    showToast('Сброс: все снова доступны');
+  }
+
+  function clearAll(){
+    if(spinning) return;
+    namesTA.value = '';
+    syncFromTextarea({restoreAvailable:false});
+    winnerEl.textContent = '—';
+    copyBtn.disabled = true;
+    centerBadge.innerHTML = 'СТАРТ<small>жми кнопку</small>';
+    statePill.textContent = 'готово';
+    showToast('Очищено');
+    saveState();
+  }
+
+  async function copyWinner(){
+    const t = winnerEl.textContent.trim();
+    if(!t || t === '—') return;
+    try{
+      await navigator.clipboard.writeText(t);
+      showToast('Скопировано');
+    } catch {
+      showToast('Не удалось скопировать (права браузера)');
+    }
+  }
+
+  function resetAllSaved(){
+    if(spinning) return;
+    for(const k of Object.values(LS_KEYS)) localStorage.removeItem(k);
+    showToast('Сохранение сброшено');
+    // reload defaults
+    winnerEl.textContent = '—';
+    copyBtn.disabled = true;
+    modeSel.value = 'normal';
+    myNameSel.value = '';
+    namesTA.value = "Аня\nБогдан\nВика\nДима\nЕгор\nЖеня\nЗлата\nИра";
+    syncFromTextarea({restoreAvailable:false});
+  }
+
+  // --- events (with debounce for textarea)
+  let debounceT = null;
+  namesTA.addEventListener('input', () => {
+    if(spinning) return;
+    clearTimeout(debounceT);
+    debounceT = setTimeout(() => syncFromTextarea({restoreAvailable:false}), 180);
+  });
+
+  myNameSel.addEventListener('change', () => { if(!spinning){ drawWheel(); saveState(); } });
+  modeSel.addEventListener('change', () => {
+    if(spinning) return;
+    // switching away from noRepeat clears stored available
+    if(modeSel.value !== 'noRepeat'){
+      available = new Set(names.slice());
+      localStorage.removeItem(LS_KEYS.available);
+    } else {
+      // entering noRepeat -> initialize
+      available = new Set(names.slice());
+    }
+    drawWheel();
+    saveState();
+  });
+
+  startBtn.addEventListener('click', startSpin);
+  shuffleBtn.addEventListener('click', shuffle);
+  resetBtn.addEventListener('click', resetNoRepeat);
+  clearBtn.addEventListener('click', clearAll);
+  copyBtn.addEventListener('click', copyWinner);
+  resetAllBtn.addEventListener('click', resetAllSaved);
+
+  window.addEventListener('keydown', (e) => {
+    if(e.code === 'Space'){
+      e.preventDefault();
+      startSpin();
+    }
+  });
+
+  const ro = new ResizeObserver(() => resizeCanvas());
+  ro.observe(canvas);
+
+  // init
+  loadState();
+  resizeCanvas();
+})();
+</script>
+</body>
+</html>
